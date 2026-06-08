@@ -222,12 +222,16 @@ def main():
         )
         return
 
-    # Create a zip file of all migration group files
-    zip_file_path = migration_groups_dir / "migration_groups.zip"
-    with zipfile.ZipFile(zip_file_path, "w") as zipf:
-        for file in migration_groups_dir.iterdir():
-            if file.is_file():
-                zipf.write(file, arcname=file.name)
+    # Create a zip file of all migration group files in audit_outputs_dir (outside of migration_groups_dir)
+    zip_file_path = audit_outputs_dir / "migration_groups.zip"
+    try:
+        with zipfile.ZipFile(zip_file_path, "w") as zipf:
+            for file in migration_groups_dir.iterdir():
+                if file.is_file():
+                    zipf.write(file, arcname=file.name)
+    except Exception as e:
+        st.error(f"Error creating ZIP archive: {e}")
+        return
 
     # Add a download button for the zip file
     with open(zip_file_path, "rb") as f:
