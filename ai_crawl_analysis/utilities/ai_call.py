@@ -7,9 +7,13 @@ Parameters:
   :param file: Optional JSON file path to provide the data to process. Will accept just the text prompt
     if no file is provided.
   :param content: Optional JSON content as string to provide directly instead of reading from a file.
-  :param model: The AI model to use (default is "gemini-2.5-pro-preview-06-05").
+  :param model: The AI model to use in provider/model-name format (default read from AI_MODEL env var).
+    Examples: "gemini/gemini-2.5-pro-preview-06-05", "openai/gpt-4o",
+    "anthropic/claude-3-5-sonnet-20241022".
+    See https://docs.litellm.ai/docs/providers for all supported providers.
   :param temperature: The temperature for the model's response (default is 0.3).
-  :return: The response from the AI model.
+  :param response_schema: Optional JSON Schema dict to enforce structured output.
+  :return: The response from the AI model as a string.
 
 Usage:
   from ai_crawl_analysis.utilities.ai_call import call_ai
@@ -24,18 +28,15 @@ Usage:
 
 import os
 
+import litellm
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
 
 load_dotenv()
 
-
-API_KEY = "GEMINI_API_KEY"
 DEFAULT_SYSTEM_INSTRUCTIONS = (
     "You are an AI assistant that provides insights based on the provided data."
 )
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-pro-preview-06-05")
+DEFAULT_MODEL = os.getenv("AI_MODEL", "gemini/gemini-2.5-pro-preview-06-05")
 DEFAULT_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {"insights": {"type": "string"}},
@@ -57,25 +58,13 @@ def call_ai(
     if not (0.0 <= temperature <= 1.0):
         raise ValueError("Temperature must be between 0.0 and 1.0.")
 
-    # Load the API key from environment variables
-    api_key = os.getenv(API_KEY)
-
-    if not api_key:
-        raise ValueError(
-            "API key for the AI model is not set in environment variables."
-        )
-
-    # Initialize the AI client with the API key
-    client = genai.Client(api_key=api_key)
-
     json_content = None
 
     # If direct content is provided, use it
     if content:
         json_content = content
-    # If a file is provided, read its content
+    # If a file path is provided, read its content
     elif file:
-        # Check if it's a file path or actual JSON content
         if os.path.exists(file) and file.lower().endswith(".json"):
             try:
                 with open(file, "r", encoding="utf-8") as f:
@@ -88,18 +77,30 @@ def call_ai(
             # Assume it's direct JSON content
             json_content = file
 
-    # Generate content using the specified model and prompt.
-    response = client.models.generate_content(
+    # Build the message list (system + user)
+    messages = [{"role": "system", "content": system_instructions}]
+    user_content = f"{json_content}\n\n{prompt}" if json_content else prompt
+    messages.append({"role": "user", "content": user_content})
+
+    # Build response_format for structured output when a schema is provided
+    response_format = None
+    if response_schema:
+        response_format = {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "response",
+                "schema": response_schema,
+            },
+        }
+
+    response = litellm.completion(
         model=model,
-        contents=[json_content, prompt] if json_content else prompt,
-        config=types.GenerateContentConfig(
-            temperature=temperature,
-            system_instruction=system_instructions,
-            response_schema=response_schema,
-        ),
+        messages=messages,
+        temperature=temperature,
+        response_format=response_format,
     )
-    # Return the text response from the AI model.
-    return response.text
+
+    return response.choices[0].message.content
 
 
 if __name__ == "__main__":
