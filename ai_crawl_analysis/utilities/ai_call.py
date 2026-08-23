@@ -25,17 +25,16 @@ Usage:
 import os
 
 from dotenv import load_dotenv
-from google import genai
-from google.genai import types
+
+from ai_crawl_analysis.utilities.ai_providers import gemini_provider
 
 load_dotenv()
 
 
-API_KEY = "GEMINI_API_KEY"
 DEFAULT_SYSTEM_INSTRUCTIONS = (
     "You are an AI assistant that provides insights based on the provided data."
 )
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-pro-preview-06-05")
+DEFAULT_MODEL = os.getenv(gemini_provider.ENV_MODEL, gemini_provider.DEFAULT_MODEL)
 DEFAULT_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {"insights": {"type": "string"}},
@@ -58,15 +57,12 @@ def call_ai(
         raise ValueError("Temperature must be between 0.0 and 1.0.")
 
     # Load the API key from environment variables
-    api_key = os.getenv(API_KEY)
+    api_key = os.getenv(gemini_provider.ENV_API_KEY)
 
     if not api_key:
         raise ValueError(
             "API key for the AI model is not set in environment variables."
         )
-
-    # Initialize the AI client with the API key
-    client = genai.Client(api_key=api_key)
 
     json_content = None
 
@@ -89,17 +85,15 @@ def call_ai(
             json_content = file
 
     # Generate content using the specified model and prompt.
-    response = client.models.generate_content(
+    return gemini_provider.call(
+        prompt=prompt,
+        json_content=json_content,
+        system_instructions=system_instructions,
         model=model,
-        contents=[json_content, prompt] if json_content else prompt,
-        config=types.GenerateContentConfig(
-            temperature=temperature,
-            system_instruction=system_instructions,
-            response_schema=response_schema,
-        ),
+        temperature=temperature,
+        response_schema=response_schema,
+        api_key=api_key,
     )
-    # Return the text response from the AI model.
-    return response.text
 
 
 if __name__ == "__main__":
