@@ -74,8 +74,7 @@ def call_ai(
             except Exception as e:
                 raise Exception(f"Error reading the JSON file: {str(e)}")
         else:
-            # Assume it's direct JSON content
-            json_content = file
+            raise ValueError(f"'{file}' is not a valid JSON file path.")
 
     # Build the message list (system + user)
     messages = [{"role": "system", "content": system_instructions}]
