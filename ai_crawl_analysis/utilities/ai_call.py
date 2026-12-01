@@ -36,7 +36,10 @@ load_dotenv()
 DEFAULT_SYSTEM_INSTRUCTIONS = (
     "You are an AI assistant that provides insights based on the provided data."
 )
-DEFAULT_MODEL = os.getenv("AI_MODEL", "gemini/gemini-2.5-pro-preview-06-05")
+DEFAULT_MODEL = os.getenv(
+    "AI_MODEL",
+    f"gemini/{os.getenv('GEMINI_MODEL', 'gemini-2.5-pro-preview-06-05')}",
+)
 DEFAULT_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {"insights": {"type": "string"}},
